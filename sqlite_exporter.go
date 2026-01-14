@@ -105,9 +105,9 @@ const insertSpanQ string = `INSERT INTO spans
     dropped_links_count,
     resource_attributes,
     resource_dropped_attributes_count,
-    instrumentation_library_name,
-    instrumentation_library_version,
-    instrumentation_library_attributes
+    instrumentation_scope_name,
+    instrumentation_scope_version,
+    instrumentation_scope_attributes
 )
 VALUES (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json(?), ?, ?, ?, json(?), ?, ?, ?, json(?)

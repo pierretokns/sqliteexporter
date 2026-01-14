@@ -39,7 +39,7 @@ func createDefaultConfig() component.Config {
 
 func createTracesExporter(
 	ctx context.Context,
-	set exporter.Settings,
+	set exporter.CreateSettings,
 	cfg component.Config,
 ) (exporter.Traces, error) {
 	conf := cfg.(*Config)

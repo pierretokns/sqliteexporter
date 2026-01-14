@@ -25,7 +25,7 @@ func Test_createTracesExporter(t *testing.T) {
 
 	exp, err := createTracesExporter(
 		context.Background(),
-		exportertest.NewNopSettings(),
+		exportertest.NewNopCreateSettings(),
 		cfg,
 	)
 	assert.NoError(t, err)

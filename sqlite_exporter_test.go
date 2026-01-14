@@ -114,6 +114,8 @@ func Test_ExporterExportSpan(t *testing.T) {
 		status_description,
 		attributes,
 		dropped_attributes_count,
+		dropped_events_count,
+		dropped_links_count,
 		resource_attributes,
 		resource_dropped_attributes_count,
 		instrumentation_scope_name,
@@ -126,8 +128,9 @@ func Test_ExporterExportSpan(t *testing.T) {
 	require.True(t, ok)
 
 	var rspanId, rtraceId, rparentSpanId sql.RawBytes
-	var tracestate, serviceName, name, kind, statusDescription, attributes, resourceAttributes, instrumentationLibName, instrumentationLibVer, instrumentationLibAttributes string
-	var duration, startTime, endTime, statusCode, droppedAttributesCount, resourceDroppedAttributesCount int
+	var tracestate, serviceName, name, kind, statusDescription, attributes, resourceAttributes string
+	var instrumentationLibName, instrumentationLibVer, instrumentationLibAttributes sql.NullString
+	var duration, startTime, endTime, statusCode, droppedAttributesCount, droppedEventsCount, droppedLinksCount, resourceDroppedAttributesCount int
 	err = rows.Scan(
 		&rspanId,
 		&rtraceId,
@@ -143,6 +146,8 @@ func Test_ExporterExportSpan(t *testing.T) {
 		&statusDescription,
 		&attributes,
 		&droppedAttributesCount,
+		&droppedEventsCount,
+		&droppedLinksCount,
 		&resourceAttributes,
 		&resourceDroppedAttributesCount,
 		&instrumentationLibName,
@@ -164,11 +169,13 @@ func Test_ExporterExportSpan(t *testing.T) {
 	assert.Equal(t, ptrace.StatusCodeOk.String(), statusDescription)
 	assert.Equal(t, "{\"http.method\":\"GET\",\"http.status_code\":200}", attributes)
 	assert.Equal(t, 0, droppedAttributesCount)
+	assert.Equal(t, 0, droppedEventsCount)
+	assert.Equal(t, 0, droppedLinksCount)
 	assert.Equal(t, "{\"service.name\":\"test-service\"}", resourceAttributes)
 	assert.Equal(t, 0, resourceDroppedAttributesCount)
-	assert.Equal(t, "test-scope", instrumentationLibName)
-	assert.Equal(t, "v0.1.0", instrumentationLibVer)
-	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes)
+	assert.Equal(t, "test-scope", instrumentationLibName.String)
+	assert.Equal(t, "v0.1.0", instrumentationLibVer.String)
+	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes.String)
 
 	ok = rows.Next()
 	require.True(t, ok)
@@ -188,6 +195,8 @@ func Test_ExporterExportSpan(t *testing.T) {
 		&statusDescription,
 		&attributes,
 		&droppedAttributesCount,
+		&droppedEventsCount,
+		&droppedLinksCount,
 		&resourceAttributes,
 		&resourceDroppedAttributesCount,
 		&instrumentationLibName,
@@ -209,11 +218,13 @@ func Test_ExporterExportSpan(t *testing.T) {
 	assert.Equal(t, ptrace.StatusCodeOk.String(), statusDescription)
 	assert.Equal(t, "{\"custom.key\":\"custom-value\"}", attributes)
 	assert.Equal(t, 0, droppedAttributesCount)
+	assert.Equal(t, 0, droppedEventsCount)
+	assert.Equal(t, 0, droppedLinksCount)
 	assert.Equal(t, "{\"service.name\":\"test-service\"}", resourceAttributes)
 	assert.Equal(t, 0, resourceDroppedAttributesCount)
-	assert.Equal(t, "test-scope", instrumentationLibName)
-	assert.Equal(t, "v0.1.0", instrumentationLibVer)
-	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes)
+	assert.Equal(t, "test-scope", instrumentationLibName.String)
+	assert.Equal(t, "v0.1.0", instrumentationLibVer.String)
+	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes.String)
 
 	assert.False(t, rows.Next())
 
@@ -376,6 +387,8 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 		status_description,
 		attributes,
 		dropped_attributes_count,
+		dropped_events_count,
+		dropped_links_count,
 		resource_attributes,
 		resource_dropped_attributes_count,
 		instrumentation_scope_name,
@@ -388,8 +401,9 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 	require.True(t, ok)
 
 	var rspanId, rtraceId, rparentSpanId sql.RawBytes
-	var tracestate, serviceName, name, kind, statusDescription, attributes, resourceAttributes, instrumentationLibName, instrumentationLibVer, instrumentationLibAttributes string
-	var duration, startTime, endTime, statusCode, droppedAttributesCount, resourceDroppedAttributesCount int
+	var tracestate, serviceName, name, kind, statusDescription, attributes, resourceAttributes string
+	var instrumentationLibName, instrumentationLibVer, instrumentationLibAttributes sql.NullString
+	var duration, startTime, endTime, statusCode, droppedAttributesCount, droppedEventsCount, droppedLinksCount, resourceDroppedAttributesCount int
 	err = rows.Scan(
 		&rspanId,
 		&rtraceId,
@@ -405,6 +419,8 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 		&statusDescription,
 		&attributes,
 		&droppedAttributesCount,
+		&droppedEventsCount,
+		&droppedLinksCount,
 		&resourceAttributes,
 		&resourceDroppedAttributesCount,
 		&instrumentationLibName,
@@ -426,11 +442,13 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 	assert.Equal(t, ptrace.StatusCodeOk.String(), statusDescription)
 	assert.Equal(t, "{\"http.method\":\"GET\",\"http.status_code\":200}", attributes)
 	assert.Equal(t, 0, droppedAttributesCount)
+	assert.Equal(t, 0, droppedEventsCount)
+	assert.Equal(t, 0, droppedLinksCount)
 	assert.Equal(t, "{\"service.name\":\"test-service\"}", resourceAttributes)
 	assert.Equal(t, 0, resourceDroppedAttributesCount)
-	assert.Equal(t, "test-scope", instrumentationLibName)
-	assert.Equal(t, "v0.1.0", instrumentationLibVer)
-	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes)
+	assert.Equal(t, "test-scope", instrumentationLibName.String)
+	assert.Equal(t, "v0.1.0", instrumentationLibVer.String)
+	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes.String)
 
 	ok = rows.Next()
 	require.True(t, ok)
@@ -450,6 +468,8 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 		&statusDescription,
 		&attributes,
 		&droppedAttributesCount,
+		&droppedEventsCount,
+		&droppedLinksCount,
 		&resourceAttributes,
 		&resourceDroppedAttributesCount,
 		&instrumentationLibName,
@@ -471,11 +491,13 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 	assert.Equal(t, ptrace.StatusCodeOk.String(), statusDescription)
 	assert.Equal(t, "{\"custom.key\":\"custom-value\"}", attributes)
 	assert.Equal(t, 0, droppedAttributesCount)
+	assert.Equal(t, 0, droppedEventsCount)
+	assert.Equal(t, 0, droppedLinksCount)
 	assert.Equal(t, "{\"service.name\":\"test-service\"}", resourceAttributes)
 	assert.Equal(t, 0, resourceDroppedAttributesCount)
-	assert.Equal(t, "test-scope", instrumentationLibName)
-	assert.Equal(t, "v0.1.0", instrumentationLibVer)
-	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes)
+	assert.Equal(t, "test-scope", instrumentationLibName.String)
+	assert.Equal(t, "v0.1.0", instrumentationLibVer.String)
+	assert.Equal(t, "{\"scope.stringkey\":\"scope.stringval\"}", instrumentationLibAttributes.String)
 
 	assert.False(t, rows.Next())
 

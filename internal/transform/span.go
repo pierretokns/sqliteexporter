@@ -66,7 +66,7 @@ func Spans(sdl []sdktrace.ReadOnlySpan) ptrace.Traces {
 		case codes.Error:
 			code = ptrace.StatusCodeError
 		default:
-			panic("unreachable")
+			code = ptrace.StatusCodeUnset // Default to Unset for unknown codes
 		}
 		span.Status().SetCode(code)
 		span.Status().SetMessage(s.Status().Description)
@@ -164,7 +164,9 @@ func hashResource(res *resource.Resource) uint64 {
 func hashScope(s instrumentation.Scope) uint64 {
 	h := fnv.New64a()
 	h.Write([]byte(s.Name))
+	h.Write([]byte{0})  // separator
 	h.Write([]byte(s.SchemaURL))
+	h.Write([]byte{0})  // separator
 	h.Write([]byte(s.Version))
 	return h.Sum64()
 }
