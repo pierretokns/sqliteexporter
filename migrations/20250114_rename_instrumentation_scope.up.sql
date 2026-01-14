@@ -1,0 +1,3 @@
+ALTER TABLE spans RENAME COLUMN instrumentation_library_name TO instrumentation_scope_name;
+ALTER TABLE spans RENAME COLUMN instrumentation_library_version TO instrumentation_scope_version;
+ALTER TABLE spans RENAME COLUMN instrumentation_library_attributes TO instrumentation_scope_attributes;

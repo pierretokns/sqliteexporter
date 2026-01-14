@@ -116,9 +116,9 @@ func Test_ExporterExportSpan(t *testing.T) {
 		dropped_attributes_count,
 		resource_attributes,
 		resource_dropped_attributes_count,
-		instrumentation_library_name,
-		instrumentation_library_version,
-		instrumentation_library_attributes
+		instrumentation_scope_name,
+		instrumentation_scope_version,
+		instrumentation_scope_attributes
 	from spans order by name asc;`)
 	require.NoError(t, err)
 
@@ -378,9 +378,9 @@ func Test_ExporterExportSpanFilesystem(t *testing.T) {
 		dropped_attributes_count,
 		resource_attributes,
 		resource_dropped_attributes_count,
-		instrumentation_library_name,
-		instrumentation_library_version,
-		instrumentation_library_attributes
+		instrumentation_scope_name,
+		instrumentation_scope_version,
+		instrumentation_scope_attributes
 	from spans order by name asc;`)
 	require.NoError(t, err)
 

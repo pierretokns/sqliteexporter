@@ -153,6 +153,9 @@ func transformAttributes(from []attribute.KeyValue) pcommon.Map {
 }
 
 func hashResource(res *resource.Resource) uint64 {
+	if res == nil {
+		return 0
+	}
 	h := fnv.New64a()
 	h.Write([]byte(res.Encoded(attribute.DefaultEncoder())))
 	return h.Sum64()
