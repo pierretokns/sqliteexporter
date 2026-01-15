@@ -17,34 +17,51 @@ func Spans(sdl []sdktrace.ReadOnlySpan) ptrace.Traces {
 	traces := ptrace.NewTraces()
 	rss := traces.ResourceSpans()
 	resMap := make(map[uint64]ptrace.ResourceSpans)
-	scopeMap := make(map[uint64]ptrace.ScopeSpans)
+	// scopeMap is now nested: resource hash -> scope hash -> ScopeSpans
+	scopeMap := make(map[uint64]map[uint64]ptrace.ScopeSpans)
 
 	for _, s := range sdl {
+		resHash := hashResource(s.Resource())
 		var rs ptrace.ResourceSpans
-		if r, ok := resMap[hashResource(s.Resource())]; ok {
+		isNewResource := false
+		if r, ok := resMap[resHash]; ok {
 			rs = r
 		} else {
 			// create a new resource
 			// append it to the traces
 			// add it to the map
 			rs = rss.AppendEmpty()
-			resMap[hashResource(s.Resource())] = rs
+			resMap[resHash] = rs
+			scopeMap[resHash] = make(map[uint64]ptrace.ScopeSpans)
+			isNewResource = true
 		}
 
-		res := rs.Resource()
-		res.SetDroppedAttributesCount(0) // TODO(wperron) how can we get this number?
-		ra := transformAttributes(s.Resource().Attributes())
-		ra.CopyTo(res.Attributes())
+		// Only set resource attributes once per resource
+		if isNewResource {
+			res := rs.Resource()
+			res.SetDroppedAttributesCount(0) // TODO(wperron) how can we get this number?
+			ra := transformAttributes(s.Resource().Attributes())
+			ra.CopyTo(res.Attributes())
+		}
 
+		scopeHash := hashScope(s.InstrumentationScope())
 		var ss ptrace.ScopeSpans
-		if scope, ok := scopeMap[hashScope(s.InstrumentationScope())]; ok {
+		if scope, ok := scopeMap[resHash][scopeHash]; ok {
 			ss = scope
 		} else {
-			// create a new scope
+			// create a new scope scoped to this resource
 			// append it to the resource
 			// add it to the map
 			ss = rs.ScopeSpans().AppendEmpty()
-			scopeMap[hashScope(s.InstrumentationScope())] = ss
+			scopeMap[resHash][scopeHash] = ss
+
+			// Populate scope metadata
+			scope := s.InstrumentationScope()
+			ss.Scope().SetName(scope.Name)
+			ss.Scope().SetVersion(scope.Version)
+			if scope.SchemaURL != "" {
+				ss.Scope().Attributes().PutStr("schema.url", scope.SchemaURL)
+			}
 		}
 
 		// create a new span and fill it with the info from the readonly span
@@ -66,7 +83,7 @@ func Spans(sdl []sdktrace.ReadOnlySpan) ptrace.Traces {
 		case codes.Error:
 			code = ptrace.StatusCodeError
 		default:
-			panic("unreachable")
+			code = ptrace.StatusCodeUnset // Default to Unset for unknown codes
 		}
 		span.Status().SetCode(code)
 		span.Status().SetMessage(s.Status().Description)
@@ -153,6 +170,9 @@ func transformAttributes(from []attribute.KeyValue) pcommon.Map {
 }
 
 func hashResource(res *resource.Resource) uint64 {
+	if res == nil {
+		return 0
+	}
 	h := fnv.New64a()
 	h.Write([]byte(res.Encoded(attribute.DefaultEncoder())))
 	return h.Sum64()
@@ -161,7 +181,9 @@ func hashResource(res *resource.Resource) uint64 {
 func hashScope(s instrumentation.Scope) uint64 {
 	h := fnv.New64a()
 	h.Write([]byte(s.Name))
+	h.Write([]byte{0})  // separator
 	h.Write([]byte(s.SchemaURL))
+	h.Write([]byte{0})  // separator
 	h.Write([]byte(s.Version))
 	return h.Sum64()
 }

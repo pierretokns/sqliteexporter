@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.24'
+          cache: true
+
+      - name: Run tests
+        run: go test -race -v ./...
+
+      - name: Build OpenTelemetry Collector Exporter
+        run: |
+          go install github.com/open-telemetry/opentelemetry-collector-contrib/cmd/ocb@latest
+          ocb --config builder-config.yaml --output-path=./bin
+
+      - name: Rename binary
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/v}
+          mv bin/otelcol-dev bin/otelcol-sqlite-exporter-${VERSION}-linux-amd64
+
+      - name: Create Release
+        uses: ncipollo/release-action@v1
+        with:
+          artifacts: "bin/otelcol-sqlite-exporter-*"
+          draft: false
+          prerelease: false
+
+  build-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        go-version: ['1.24']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: true
+
+      - name: Run tests
+        run: go test -race -v ./...
+
+      - name: Build as library
+        run: go build ./...

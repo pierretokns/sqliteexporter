@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS spans(
     "dropped_links_count" INTEGER,
     "resource_attributes" TEXT,
     "resource_dropped_attributes_count" INTEGER,
+    "instrumentation_scope_name" TEXT,
+    "instrumentation_scope_version" TEXT,
+    "instrumentation_scope_attributes" TEXT,
     PRIMARY KEY ("span_id", "trace_id")
 );
 

@@ -27,4 +27,5 @@ replaces:
 # a list of "replaces" directives that will be part of the resulting go.mod
 
 # This replace statement is necessary since the newly added component is not found/published to GitHub yet. Replace references to GitHub path with the local path
-- go.wperron.io/sqliteexporter => /home/wperron/github.com/wperron/sqliteexporter
+# Use a relative path (./) instead of absolute path to support building on any system
+- go.wperron.io/sqliteexporter => ./

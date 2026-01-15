@@ -78,6 +78,9 @@ func (e *sqliteExporter) Start(ctx context.Context, host component.Host) error {
 // the same or different configuration may be created and started (this may happen
 // for example if we want to restart the component).
 func (e *sqliteExporter) Shutdown(ctx context.Context) error {
+	if e.db == nil {
+		return nil
+	}
 	return e.db.Close()
 }
 
@@ -102,9 +105,9 @@ const insertSpanQ string = `INSERT INTO spans
     dropped_links_count,
     resource_attributes,
     resource_dropped_attributes_count,
-    instrumentation_library_name,
-    instrumentation_library_version,
-    instrumentation_library_attributes
+    instrumentation_scope_name,
+    instrumentation_scope_version,
+    instrumentation_scope_attributes
 )
 VALUES (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json(?), ?, ?, ?, json(?), ?, ?, ?, json(?)
@@ -137,12 +140,37 @@ VALUES (
     ?, ?, ?, ?, json(?), ?
 )`
 
-func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces) error {
+func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces) (err error) {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to start transaction: %w", err)
 	}
-	defer tx.Commit()
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		} else {
+			err = tx.Commit()
+		}
+	}()
+
+	// Prepare all statements once before loops to avoid resource leak
+	spanStmt, err := tx.PrepareContext(ctx, insertSpanQ)
+	if err != nil {
+		return fmt.Errorf("failed to prepare span insert stmt: %w", err)
+	}
+	defer spanStmt.Close()
+
+	eventStmt, err := tx.PrepareContext(ctx, insertEventQ)
+	if err != nil {
+		return fmt.Errorf("failed to prepare event insert query: %w", err)
+	}
+	defer eventStmt.Close()
+
+	linkStmt, err := tx.PrepareContext(ctx, insertLinkQ)
+	if err != nil {
+		return fmt.Errorf("failed to prepare link insert query: %w", err)
+	}
+	defer linkStmt.Close()
 
 	for i := 0; i < traces.ResourceSpans().Len(); i++ {
 		resource := traces.ResourceSpans().At(i)
@@ -176,11 +204,6 @@ func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces
 
 				dur := span.EndTimestamp().AsTime().Sub(span.StartTimestamp().AsTime())
 
-				stmt, err := tx.PrepareContext(ctx, insertSpanQ)
-				if err != nil {
-					return fmt.Errorf("failed to prepare span insert stmt: %w", err)
-				}
-
 				attrs, err := pcommonMapAsJSON(span.Attributes())
 				if err != nil {
 					return fmt.Errorf("failed to marshal attributes as json: %w", err)
@@ -196,7 +219,7 @@ func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces
 					parentidbs = nil
 				}
 
-				_, err = stmt.ExecContext(ctx,
+				_, err = spanStmt.ExecContext(ctx,
 					spanidbs,
 					traceidbs,
 					parentidbs,
@@ -232,12 +255,7 @@ func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces
 						return fmt.Errorf("failed to marshal event attributes as json: %w", err)
 					}
 
-					stmt, err := tx.PrepareContext(ctx, insertEventQ)
-					if err != nil {
-						return fmt.Errorf("failed to prepare event insert query: %w", err)
-					}
-
-					_, err = stmt.ExecContext(ctx,
+					_, err = eventStmt.ExecContext(ctx,
 						spanidbs,
 						unixMicro(event.Timestamp().AsTime()),
 						event.Name(),
@@ -257,17 +275,12 @@ func (e *sqliteExporter) ConsumeTraces(ctx context.Context, traces ptrace.Traces
 						return fmt.Errorf("failed to marshal link attributes as json: %w", err)
 					}
 
-					stmt, err := tx.PrepareContext(ctx, insertLinkQ)
-					if err != nil {
-						return fmt.Errorf("failed to prepare link insert query: %w", err)
-					}
-
 					linkidraw := [8]byte(link.SpanID())
 					linkidbs := linkidraw[:]
 					linktraceraw := [16]byte(link.TraceID())
 					linetracebs := linktraceraw[:]
 
-					_, err = stmt.ExecContext(ctx,
+					_, err = linkStmt.ExecContext(ctx,
 						spanidbs,
 						linkidbs,
 						linetracebs,
